@@ -413,7 +413,7 @@ function forget() {
   if (client) { client.end(true); client = null; }
   $('settingsForm').reset();
   $('settings').close();
-  $('partnerTitle').textContent = 'Note';
+  $('partnerTitle').textContent = 'Renote';
   setConn('not set up');
   render();
 }
