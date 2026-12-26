@@ -12,6 +12,7 @@
 'use strict';
 
 const COLORS = ['#ff4d7a', '#ff8a3d', '#ffd23f', '#50d278', '#4db8ff', '#b07cff'];
+const COLOR_NAMES = ['pink', 'orange', 'yellow', 'green', 'blue', 'purple'];
 const EMOJIS = [  // keys the device can draw (firmware EMOJI_KEYS)
   ['', '∅'], ['heart', '❤️'], ['smile', '😊'], ['star', '⭐'],
   ['sun', '☀️'], ['moon', '🌙'], ['flower', '🌸'], ['kiss', '😘'],
@@ -54,7 +55,7 @@ function render() {
   if (!notes.length) {
     const p = document.createElement('p');
     p.className = 'empty';
-    p.textContent = cfg ? `No notes yet. Say hi to ${cfg.partnerName}!` : 'Open setup (gear) to connect.';
+    p.textContent = cfg ? `No notes yet. Say hi to ${cfg.partnerName}!` : 'Open Setup, top right, to connect.';
     main.append(p);
     return;
   }
@@ -74,7 +75,7 @@ function render() {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'play';
-      b.textContent = '▶ scene';
+      b.textContent = '▶ Play scene';
       b.setAttribute('aria-label', 'Play this note\'s scene');
       b.onclick = () => openSceneDialog(m.scene, m.text);
       div.append(b);
@@ -103,6 +104,7 @@ function setConn(text, ok) {
 }
 
 function setPresence(online) {
+  $('presenceText').textContent = online ? 'Screen is on' : 'Screen is offline';
   $('presence').className = `dot ${online ? 'on' : 'off'}`;
   $('presence').title = online ? 'screen is online' : 'screen is offline';
 }
@@ -116,10 +118,43 @@ function updateSend() {
   const hasContent = ta.value.trim().length > 0 || pick.emoji || sc.scene;
   $('send').disabled = !(client && client.connected && hasContent && !sc.error);
   $('count').textContent = `${ta.value.length}/${max}`;
+  $('count').classList.toggle('near', ta.value.length >= max * 0.75);
+  $('hint').textContent = /[^\x00-\x7f]/.test(ta.value) ? 'The screen shows plain letters, so accents and emoji are simplified.' : '';
+  keepAtEnd(() => { ta.style.height = 'auto'; ta.style.height = `${ta.scrollHeight}px`; });
   previewPlayer.setText(previewText());
 }
 
+// when the composer changes height, the newest note stays in view (if it was)
+function keepAtEnd(change) {
+  const main = $('thread'), atEnd = main.scrollHeight - main.scrollTop - main.clientHeight < 40;
+  change();
+  if (atEnd) main.scrollTop = main.scrollHeight;
+}
+
+// the options stay folded away: one tray open at a time, above the note
+const TRAYS = [['toolColor', 'trayColor'], ['toolPicture', 'trayPicture'], ['toolScene', 'trayScene']];
+function openTray(id) {
+  keepAtEnd(() => {
+    for (const [tool, tray] of TRAYS) {
+      $(tray).hidden = tray !== id;
+      $(tool).setAttribute('aria-expanded', String(tray === id));
+    }
+    if (id === 'trayScene') { buildScenes(); showScene(); }
+  });
+}
+
+function showPicks() {
+  document.documentElement.style.setProperty('--note', pick.color);
+  $('toolPictureIcon').textContent = pick.emoji ? EMOJI_CHAR[pick.emoji] : '☺';
+  const t = TNTemplates.find((x) => x.id === pick.scene);
+  $('toolSceneIcon').textContent = t ? t.emoji : pick.scene === 'custom' ? '✎' : '▷';
+  $('toolSceneName').textContent = t ? t.name : pick.scene === 'custom' ? 'Custom' : 'Scene';
+  $('toolPicture').classList.toggle('set', !!pick.emoji);
+  $('toolScene').classList.toggle('set', !!pick.scene);
+}
+
 function buildPickers() {
+  showPicks();
   const colors = $('colors'), emojis = $('emojis');
   colors.textContent = '';
   emojis.textContent = '';
@@ -129,7 +164,8 @@ function buildPickers() {
     b.className = 'swatch';
     b.style.background = c;
     b.setAttribute('role', 'radio');
-    b.setAttribute('aria-label', `colour ${c}`);
+    b.setAttribute('aria-label', COLOR_NAMES[COLORS.indexOf(c)]);
+    b.title = COLOR_NAMES[COLORS.indexOf(c)];
     b.setAttribute('aria-checked', String(pick.color === c));
     b.onclick = () => { pick.color = c; save(KEY_PICK, pick); buildPickers(); };
     colors.append(b);
@@ -198,7 +234,7 @@ class Player {
   }
 }
 
-const previewPlayer = new Player($('preview'), () => !$('previewWrap').hidden);
+const previewPlayer = new Player($('preview'), () => !$('previewWrap').hidden && !$('trayScene').hidden);
 const dialogPlayer = new Player($('dlgCanvas'), () => $('sceneDialog').open);
 
 function previewText() { return $('text').value.trim() || 'Your note here'; }
@@ -220,19 +256,30 @@ function currentScene() {
 }
 
 function buildScenes() {
-  const box = $('scenes');
+  const box = $('scenes'), left = box.scrollLeft;
+  showPicks();
   box.textContent = '';
-  const chips = [['', 'None', ''], ...TNTemplates.map((t) => [t.id, t.name, t.emoji || '']), ['custom', 'Custom…', '✎']];
+  const chips = [['', 'None', '∅'], ...TNTemplates.map((t) => [t.id, t.name, t.emoji || '']), ['custom', 'Custom…', '✎']];
   for (const [id, name, emo] of chips) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'chip';
-    b.textContent = emo ? `${emo} ${name}` : name;
+    const ic = document.createElement('span');
+    ic.className = 'chip-ic';
+    ic.setAttribute('aria-hidden', 'true');
+    ic.textContent = emo;
+    b.append(ic, name);
     b.dataset.scene = id;
     b.setAttribute('role', 'radio');
     b.setAttribute('aria-checked', String(pick.scene === id));
-    b.onclick = () => { pick.scene = id; save(KEY_PICK, pick); buildScenes(); showScene(); };
+    b.onclick = () => { pick.scene = id; save(KEY_PICK, pick); keepAtEnd(() => { buildScenes(); showScene(); }); };
     box.append(b);
+  }
+  box.scrollLeft = left;
+  const on = box.querySelector('[aria-checked="true"]');     // keep the picked scene in view
+  if (on && box.clientWidth) {
+    const x = on.offsetLeft - box.offsetLeft;
+    if (x < left || x + on.offsetWidth > left + box.clientWidth) box.scrollLeft = x - (box.clientWidth - on.offsetWidth) / 2;
   }
 }
 
@@ -241,6 +288,7 @@ function showScene() {
   $('previewWrap').hidden = !pick.scene;
   const { scene, error } = currentScene();
   $('sceneErr').textContent = error || '';
+  $('previewWrap').classList.toggle('blank', !scene);
   if (scene) {
     try { previewPlayer.play(scene, previewText()); } catch (e) { $('sceneErr').textContent = e.message; previewPlayer.clear(); }
   } else {
@@ -286,6 +334,7 @@ function connect() {
   if (client) { client.end(true); client = null; }
   if (!cfg) { setConn('not set up'); return; }
   $('partnerTitle').textContent = cfg.partnerName;
+  $('text').placeholder = `Write a note to ${cfg.partnerName}...`;
   setPresence(false);
   // TLS always, except a broker on this computer (local testing)
   const scheme = /^(localhost|127\.0\.0\.1)$/.test(cfg.host) ? 'ws' : 'wss';
@@ -379,6 +428,7 @@ function send(ev) {
 /* ---------------------------------------------------------------- settings dialog */
 function openSettings() {
   const f = $('settingsForm');
+  $('connection').open = !cfg;                 // set once, then out of the way
   if (cfg) {
     for (const k of ['host', 'port', 'path', 'user', 'pass', 'pair', 'myName', 'partnerName']) f.elements[k].value = cfg[k] ?? '';
     f.elements.me.value = cfg.me;
@@ -389,7 +439,7 @@ function openSettings() {
 function saveSettings(ev) {
   ev.preventDefault();
   const f = $('settingsForm');
-  if (!f.reportValidity()) return;
+  if (!f.checkValidity()) { $('connection').open = true; f.reportValidity(); return; }
   const v = (k) => f.elements[k].value.trim();
   const next = {
     host: v('host').replace(/^wss?:\/\//, '').replace(/[:/].*$/, ''),
@@ -415,6 +465,8 @@ function forget() {
   $('settingsForm').reset();
   $('settings').close();
   $('partnerTitle').textContent = 'Renote';
+  $('presenceText').textContent = '';
+  $('text').placeholder = 'Write a note...';
   setConn('not set up');
   render();
 }
@@ -429,6 +481,7 @@ $('settingsForm').addEventListener('submit', saveSettings);
 $('cancelSettings').onclick = () => $('settings').close();
 $('forget').onclick = forget;
 $('replay').onclick = showScene;
+for (const [tool, tray] of TRAYS) $(tool).onclick = () => openTray($(tray).hidden ? tray : '');
 let customTimer = 0;
 $('customScene').value = localStorage.getItem(KEY_CUSTOM) || '';
 $('customScene').addEventListener('input', () => {

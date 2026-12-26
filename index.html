@@ -4,83 +4,93 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Renote</title>
-  <meta name="theme-color" content="#14121e">
+  <meta name="theme-color" content="#ece2d1">
   <meta name="description" content="Send a note to the little screen on their desk.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Renote">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
-    <button id="who" class="who" title="Settings">
-      <span id="presence" class="dot off" aria-hidden="true"></span>
+    <button id="who" class="who" title="Setup">
       <span id="partnerTitle">Renote</span>
+      <span class="presence"><span id="presence" class="dot off" aria-hidden="true"></span><span id="presenceText"></span></span>
     </button>
-    <span id="conn" class="conn">offline</span>
+    <span id="conn" class="conn" role="status">offline</span>
     <button id="openPhotos" class="icon" aria-label="Photos on the screens" title="Photos">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
-        <rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="M4 17l5-4.5 3.5 3 3-2.5L20 17"/>
-      </svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="M4 17l5-4.5 3.5 3 3-2.5L20 17"/></svg>
     </button>
-    <button id="openSettings" class="icon" aria-label="Settings">&#9881;</button>
+    <button id="openSettings" class="icon" aria-label="Setup" title="Setup">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>
+    </button>
   </header>
 
   <main id="thread" aria-live="polite"></main>
 
   <form id="compose" autocomplete="off">
-    <div class="row pickers">
+    <div id="trayColor" class="tray" hidden>
       <div id="colors" class="colors" role="radiogroup" aria-label="Colour"></div>
+    </div>
+    <div id="trayPicture" class="tray" hidden>
       <div id="emojis" class="emojis" role="radiogroup" aria-label="Picture"></div>
     </div>
-    <div class="row scenes-row">
-      <span class="label">Scene</span>
+    <div id="trayScene" class="tray" hidden>
       <div id="scenes" class="scenes" role="radiogroup" aria-label="Scene"></div>
-    </div>
-    <div id="customWrap" class="custom" hidden>
-      <textarea id="customScene" rows="4" spellcheck="false" placeholder='Paste a scene: {"v":1, "items":[...]}'></textarea>
-    </div>
-    <div id="previewWrap" class="preview" hidden>
-      <canvas id="preview" width="320" height="240" aria-label="Scene preview (tap to try)"></canvas>
-      <div class="preview-bar">
-        <span id="sceneErr" class="scene-err"></span>
-        <button type="button" id="replay" class="ghost-btn">↻ Replay</button>
+      <div id="customWrap" class="custom" hidden>
+        <textarea id="customScene" rows="4" spellcheck="false" aria-label="Your own scene" placeholder='Paste a scene: {"v":1, "items":[...]}'></textarea>
+      </div>
+      <div id="previewWrap" class="preview" hidden>
+        <canvas id="preview" width="320" height="240" aria-label="Scene preview (tap to try)"></canvas>
+        <div class="preview-bar">
+          <span id="sceneErr" class="scene-err" role="status"></span>
+          <button type="button" id="replay" class="ghost-btn">↻ Replay</button>
+        </div>
       </div>
     </div>
-    <div class="row">
-      <textarea id="text" maxlength="280" rows="2" placeholder="Write a note..."></textarea>
+
+    <div class="note">
+      <textarea id="text" maxlength="280" rows="1" aria-label="Your note" placeholder="Write a note..."></textarea>
       <button id="send" type="submit" class="send" disabled>Send</button>
     </div>
-    <div class="row meta">
-      <span id="hint">Plain text shows best on the screen; accents are simplified.</span>
-      <span id="count">0/280</span>
+    <div class="below"><span id="hint" role="status"></span><span id="count">0/280</span></div>
+
+    <div class="tools">
+      <button type="button" id="toolColor" class="tool" aria-expanded="false" aria-controls="trayColor"><span class="tool-dot" aria-hidden="true"></span><span>Colour</span></button>
+      <button type="button" id="toolPicture" class="tool" aria-expanded="false" aria-controls="trayPicture"><span id="toolPictureIcon" class="tool-ic" aria-hidden="true"></span><span>Picture</span></button>
+      <button type="button" id="toolScene" class="tool" aria-expanded="false" aria-controls="trayScene"><span id="toolSceneIcon" class="tool-ic" aria-hidden="true"></span><span id="toolSceneName">Scene</span></button>
     </div>
   </form>
 
   <dialog id="settings">
-    <form method="dialog" id="settingsForm">
+    <form method="dialog" id="settingsForm" novalidate>
       <h2>Setup</h2>
-      <p class="small">Saved only in this browser (localStorage). Use a web login from your broker (Access Control), not a device login.</p>
-      <label>Broker host <input name="host" placeholder="xxxxxxxx.ala.us-east-1.emqxsl.com" required></label>
-      <div class="two">
-        <label>WebSocket port <input name="port" type="number" value="8084" required></label>
-        <label>Path <input name="path" value="/mqtt" required></label>
-      </div>
-      <label>Username <input name="user" autocomplete="username" required></label>
-      <label>Password <input name="pass" type="password" autocomplete="current-password" required></label>
-      <label>Pair id (same as on the devices) <input name="pair" value="ournotes" required pattern="[A-Za-z0-9_\-]{1,23}"></label>
-      <fieldset>
-        <legend>I am</legend>
-        <label class="inline"><input type="radio" name="me" value="a" checked> device S</label>
-        <label class="inline"><input type="radio" name="me" value="b"> device F</label>
-      </fieldset>
       <div class="two">
         <label>My name <input name="myName" maxlength="15" required></label>
         <label>Partner's name <input name="partnerName" maxlength="15" required></label>
       </div>
+      <fieldset>
+        <legend>I am</legend>
+        <div class="choice">
+          <label class="inline"><input type="radio" name="me" value="a" checked> device S</label>
+          <label class="inline"><input type="radio" name="me" value="b"> device F</label>
+        </div>
+      </fieldset>
+      <details id="connection" open>
+        <summary>Connection</summary>
+        <p class="small">Saved only in this browser. Use a web login from your broker (Access Control), not a device login.</p>
+        <label>Broker host <input name="host" placeholder="xxxxxxxx.ala.us-east-1.emqxsl.com" autocapitalize="off" spellcheck="false" required></label>
+        <div class="two">
+          <label>WebSocket port <input name="port" type="number" value="8084" required></label>
+          <label>Path <input name="path" value="/mqtt" required></label>
+        </div>
+        <label>Username <input name="user" autocomplete="username" autocapitalize="off" required></label>
+        <label>Password <input name="pass" type="password" autocomplete="current-password" required></label>
+        <label>Pair id (same as on the devices) <input name="pair" value="ournotes" required pattern="[A-Za-z0-9_\-]{1,23}"></label>
+      </details>
       <div class="buttons">
         <button type="button" id="forget" class="ghost">Forget login</button>
         <button type="button" id="cancelSettings" class="ghost">Cancel</button>
