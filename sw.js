@@ -1,5 +1,5 @@
 // App-shell cache so the page opens instantly from the home screen. MQTT traffic is never cached.
-const CACHE = 'tn-v4';
+const CACHE = 'tn-v5';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'scene.js', 'templates.js', 'photos.js', 'vendor/mqtt.min.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png'];
 

@@ -1,6 +1,7 @@
 /* Renote sender: MQTT over secure WebSockets (mqtt.js, global `mqtt`).
  *
  * Topics (same as firmware/touchscreen_note):
+ *   <dev> is 'a' for device S and 'b' for device F
  *   note/<pair>/<dev>/inbox   retained JSON {id, from, name, text, ts, color?, emoji?}  - notes TO device <dev>
  *   note/<pair>/<dev>/status  retained JSON {id, state: delivered|read, ts}           - receipts FROM device <dev>
  *   note/<pair>/<dev>/online  retained "1" / "0" (last will)                           - device presence
