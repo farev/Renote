@@ -1,4 +1,4 @@
-/* Touchscreen Note sender: MQTT over secure WebSockets (mqtt.js, global `mqtt`).
+/* Renote sender: MQTT over secure WebSockets (mqtt.js, global `mqtt`).
  *
  * Topics (same as firmware/touchscreen_note):
  *   note/<pair>/<dev>/inbox   retained JSON {id, from, name, text, ts, color?, emoji?}  - notes TO device <dev>

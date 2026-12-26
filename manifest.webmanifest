@@ -1,6 +1,6 @@
 {
-  "name": "Touchscreen Note",
-  "short_name": "Note",
+  "name": "Renote",
+  "short_name": "Renote",
   "description": "Send a note to the little screen on their desk.",
   "start_url": "./",
   "scope": "./",
